@@ -1,61 +1,172 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# course-events-backend
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+> Laravel API scaffold for a courses-and-events platform: admin authentication, and country/city management with SEO metadata.
 
-## About Laravel
+An early-stage Laravel 12 backend. The foundations are in place — a JWT admin auth flow,
+a service layer, form-request validation, API resources, attribute-based routing, and a
+consistent JSON envelope — and one domain (countries) is implemented end to end as the
+pattern for the rest.
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+**Status: unfinished.** The scaffolding works; the actual courses-and-events domain does
+not exist yet. See [Current state](#current-state) before you clone it — this is public
+because the structure is worth reading, not because it is a finished product.
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+---
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+## Current state
 
-## Learning Laravel
+Being specific, because "early stage" can mean anything:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+**Built and working:**
+- `Admin` authentication over **JWT** (`tymon/jwt-auth`) on a dedicated `admin` guard —
+  login, token refresh, and logout, behind an `AdminAuthService`
+- `Country` — full CRUD via `CountryController` + `CountryService`, with
+  `CreateCountryRequest` / `UpdateCountryRequest` and a `CountryResource`
+- `ApiResponse` helper giving every endpoint the same JSON envelope, including errors
+- `PaginatedResource` for list responses
+- `HasCustomSlug` (on `spatie/laravel-sluggable`) and `SeoRequestTrait`
+- Soft-delete archiving through `spatie/laravel-deleted-models`
+- Migrations for `admins`, `countries`, `cities`, `seos`, and `deleted_models`
 
-You may also try the [Laravel Bootcamp](https://bootcamp.laravel.com), where you will be guided through building a modern Laravel application from scratch.
+**Modelled but not implemented:** `City` and `Seo` have models and migrations but no
+controllers or services yet. `User` is Laravel's default model, untouched.
 
-If you don't feel like reading, [Laracasts](https://laracasts.com) can help. Laracasts contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+**Not started:** courses and events — the domains the project is named after. No model,
+migration, or controller for either exists yet.
 
-## Laravel Sponsors
+So: the plumbing and one reference domain are done, and the actual product is not.
 
-We would like to extend our thanks to the following sponsors for funding Laravel development. If you are interested in becoming a sponsor, please visit the [Laravel Partners program](https://partners.laravel.com).
+## Architecture
 
-### Premium Partners
+The layering is the reason to read this repository — it is a deliberate structure rather
+than controllers full of Eloquent calls.
 
-- **[Vehikl](https://vehikl.com)**
-- **[Tighten Co.](https://tighten.co)**
-- **[Kirschbaum Development Group](https://kirschbaumdevelopment.com)**
-- **[64 Robots](https://64robots.com)**
-- **[Curotec](https://www.curotec.com/services/technologies/laravel)**
-- **[DevSquad](https://devsquad.com/hire-laravel-developers)**
-- **[Redberry](https://redberry.international/laravel-development)**
-- **[Active Logic](https://activelogic.com)**
+```
+  Request
+     │
+     ▼
+  FormRequest        CreateCountryRequest, UpdateCountryRequest, LoginRequest
+     │                all extending BaseFormRequest
+     ▼
+  Controller         Api/Admin/V1/CountryController — thin, no business logic
+     │
+     ▼
+  Service            CountryService, AdminAuthService — the actual work
+     │
+     ▼
+  Model + Traits     Country, City, Seo · HasCustomSlug, SeoRequestTrait
+     │
+     ▼
+  Resource           CountryResource, PaginatedResource
+     │
+     ▼
+  ApiResponse        one JSON envelope for every endpoint, success or failure
+```
 
-## Contributing
+Exceptions are caught globally in `bootstrap/app.php` and rendered through the same
+`ApiResponse` helper, so a thrown error comes back in the same shape as a successful
+response instead of Laravel's HTML error page.
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+Controllers are namespaced `Api/Admin/V1` from the start — admin and public surfaces
+separated, and versioned — which costs nothing early and is painful to retrofit later.
 
-## Code of Conduct
+---
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Getting started
 
-## Security Vulnerabilities
+### Requirements
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+PHP 8.2+ · Composer · MySQL or PostgreSQL
+
+Built on Laravel 12, with `tymon/jwt-auth` for admin tokens and three Spatie packages
+doing real work: `laravel-route-attributes` (routing), `laravel-sluggable` (slugs), and
+`laravel-deleted-models` (soft-delete archive).
+
+### Install
+
+```bash
+git clone https://github.com/DevAbdelrahmanSayed/course-events-backend.git
+cd course-events-backend
+
+composer install
+cp .env.example .env
+php artisan key:generate
+php artisan migrate
+```
+
+### Run
+
+```bash
+php artisan serve
+```
+
+---
+
+## Routing
+
+There is no `routes/api.php`, and that is deliberate rather than missing. Routes are
+declared as PHP attributes on the controllers and registered by
+`spatie/laravel-route-attributes`, configured in `config/route-attributes.php`:
+
+```php
+app_path('Http/Controllers/Api/Admin/V1') => [
+    'prefix'     => 'api/v1/admin/',
+    'middleware' => ['api', 'auth:admin'],
+    'patterns'   => ['*Controller.php'],
+],
+```
+
+Every controller in that directory is scanned, gets the `api/v1/admin/` prefix, and is
+guarded by `auth:admin` unless a route opts out. So the declaration lives next to the
+handler:
+
+```php
+#[Post('login', withoutMiddleware: ['auth:admin'])]
+public function login(LoginRequest $request): JsonResponse
+
+#[Resource(resource: 'country', apiResource: true, shallow: true,
+           names: 'admin.country', except: ['show'])]
+class CountryController extends Controller
+```
+
+Which yields:
+
+| Method | Path | Auth |
+| --- | --- | --- |
+| `POST` | `/api/v1/admin/login` | public |
+| `POST` | `/api/v1/admin/refresh` | JWT |
+| `POST` | `/api/v1/admin/logout` | JWT |
+| `GET` | `/api/v1/admin/country` | JWT |
+| `POST` | `/api/v1/admin/country` | JWT |
+| `PUT` / `PATCH` | `/api/v1/admin/country/{country}` | JWT |
+| `DELETE` | `/api/v1/admin/country/{country}` | JWT |
+
+`show` is deliberately excluded from the resource. Confirm the live list with:
+
+```bash
+php artisan route:list --path=api
+```
+
+**The trade-off:** routes are impossible to desynchronise from their handlers, and adding
+a controller to that directory publishes it automatically — which is convenient right up
+until it publishes something you didn't mean to. There is no single file to read to see
+the whole API surface; `route:list` is the only complete view.
+
+---
+
+## What's next
+
+In the order that makes sense:
+
+1. Finish `City` and `Seo` following the `Country` pattern — they already have models
+   and migrations, so they need a service, a controller, requests, and a resource.
+2. Add the actual domain: courses and events.
+3. Add tests. Pest is already installed as a dev dependency and there is not a single
+   test written; `CountryService` is the easy place to start, since it has no HTTP
+   surface to stand up.
+
+---
 
 ## License
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+No license file. All rights reserved.
